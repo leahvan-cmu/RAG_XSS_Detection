@@ -282,5 +282,7 @@ def detect_xss(case):
         "evidence": analysis.get(
             "evidence", ""
         ),
-        "retrieved_sources": retrieved_sources
+        "remediation": "Recommended code change",
+        "fixed_code": "Complete corrected code snippet",
+        "remediation_explanation": "Why the change fixes the vulnerability"
     }
