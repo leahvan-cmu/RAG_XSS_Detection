@@ -176,8 +176,22 @@ Return valid JSON with these fields:
 {
   "prediction": "vulnerable, safe, or uncertain",
   "explanation": "Brief explanation of the decision",
-  "evidence": "Relevant code or live evidence"
+  "evidence": "Relevant code or live evidence",
+  "remediation": "Recommended code change",
+  "fixed_code": "Complete corrected code snippet",
+  "remediation_explanation": "Why the change fixes the vulnerability"
 }
+
+When the code is vulnerable:
+- Recommend a secure coding change.
+- Prefer context-appropriate output encoding or safe DOM APIs.
+- Avoid recommending input filtering as the only defense.
+- Provide corrected code only when enough source code is available.
+- Do not invent missing variables, functions, or application behavior.
+- If source code is unavailable, provide a general remediation
+  recommendation and leave fixed_code empty.
+- Do not claim that a vulnerability is fixed until the change
+  has been applied and the application has been tested again.
 """
 
     user_prompt = f"""
