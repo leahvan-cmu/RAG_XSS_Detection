@@ -60,21 +60,28 @@ def run_live_scan(target, url):
             elapsed_time = time.perf_counter() - start_time
 
             results.append({
-                "test_id": case["test_id"],
-                "target": target,
-                "endpoint": case.get("endpoint", ""),
-                "xss_type": case.get("xss_type", ""),
-                "live_evidence": case.get("live_evidence", ""),
-                "rag_prediction": detector_result.get(
-                    "prediction", ""
-                ),
-                "explanation": detector_result.get(
+                "test_id": case.get("test_id", ""),
+                "ground_truth": case.get("ground_truth", ""),
+                "rag_prediction": case.get("rag_prediction", ""),
+                "correct": case.get("correct", ""),
+                "detection_time_seconds": round(elapsed_time, 3),
+                "xss_type": case["xss_type"],
+                 "explanation": detector_result.get(
                     "explanation", ""
                 ),
-                "detection_time_seconds": round(
-                    elapsed_time, 3
+                "retrieved_sources": detector_result.get(
+                    "retrieved_sources", ""
                 ),
                 "error": "",
+                "remediation": detector_result.get(
+                    "remediation", ""
+                ),
+                "fixed_code": detector_result.get(
+                    "fixed_code", ""
+                ),
+                "remediation_explanation": detector_result.get(
+                    "remediation_explanation", ""
+                ),
             })
 
         except Exception as error:
