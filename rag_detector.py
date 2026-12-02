@@ -1,6 +1,7 @@
 
 import json
 import os
+from anyio import Path
 import requests
 import chromadb
 
@@ -14,7 +15,9 @@ OLLAMA_URL = "http://localhost:11434"
 CHAT_MODEL = "llama3.2"
 EMBED_MODEL = "embeddinggemma"
 
-DATABASE_PATH = "database"
+BASE_DIR = Path(__file__).resolve().parent
+KNOWLEDGE_PATH = BASE_DIR / "knowledge"
+DB_PATH = BASE_DIR / "database"
 COLLECTION_NAME = "xss_knowledge"
 
 TOP_K = 4
@@ -25,7 +28,7 @@ TOP_K = 4
 # --------------------------------------------------
 
 client = chromadb.PersistentClient(
-    path=DATABASE_PATH
+    path=DB_PATH
 )
 
 collection = client.get_collection(
