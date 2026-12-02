@@ -10,7 +10,7 @@ from rag_detector import detect_xss
 # Project paths
 BASE_DIR = Path(__file__).resolve().parent
 
-DATASET_PATH = BASE_DIR / "TestCases.xlsx"
+DATASET_PATH = BASE_DIR / "dataset" / "TestCases.xlsx"
 RESULTS_DIR = BASE_DIR / "results"
 RESULTS_PATH = RESULTS_DIR / "rag_results.csv"
 
