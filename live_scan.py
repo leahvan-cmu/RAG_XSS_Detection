@@ -9,7 +9,7 @@ import asyncio
 import ipaddress
 import re
 from pathlib import Path
-from urllib.parse import urljoin, urlencode, urlparse
+from urllib.parse import urljoin, urlencode, urlparse, quote
 from typing import Any
 
 from openpyxl import load_workbook
@@ -133,10 +133,11 @@ async def _submit_stored_case(page: Page, base_url: str, case: dict[str, Any],
     dialog_messages.clear()
     await page.locator('input[name="btnSign"]').click()
     await page.wait_for_load_state("domcontentloaded")
-    # A second navigation verifies the guestbook entry is stored and executes
-    # for a fresh page view rather than only during form submission.
+    # The form submission is a POST. Use a fresh GET to verify the stored entry;
+    # page.reload() can trigger Firefox's native "resubmit this form" prompt,
+    # which Playwright cannot reliably treat as a page navigation.
     dialog_messages.clear()
-    await page.reload(wait_until="domcontentloaded")
+    await page.goto(guestbook_url, wait_until="domcontentloaded", timeout=30000)
     await page.wait_for_timeout(500)
     return await _collect_evidence(page, case, dialog_messages)
 
@@ -215,7 +216,15 @@ async def scan_dvwa_dataset_async(base_url: str, workbook_path: Path = DEFAULT_W
                     )
                 else:
                     parameter = _query_parameter(case)
-                    test_url = endpoint_url + "?" + urlencode({parameter: case["payload"]})
+                    if kind == "dom":
+                        # DVWA's DOM challenge applies decodeURI() to the query
+                        # value. Preserve URI-reserved '/' and '=' characters so
+                        # payloads containing closing tags remain valid after
+                        # decodeURI(); encode the rest of the value for the URL.
+                        encoded_payload = quote(case["payload"], safe="/=")
+                        test_url = f"{endpoint_url}?{parameter}={encoded_payload}"
+                    else:
+                        test_url = endpoint_url + "?" + urlencode({parameter: case["payload"]})
                     await page.goto(test_url, wait_until="domcontentloaded", timeout=30000)
                     final_url, evidence, executed, reflected = await _collect_evidence(
                         page, case, dialog_messages
