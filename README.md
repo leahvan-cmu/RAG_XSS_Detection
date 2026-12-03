@@ -10,11 +10,11 @@ The setup instructions target **Ubuntu 20.04**. The installer creates a Python 3
 
 - `setup_xsstreme_ubuntu.sh` — installs system and Python dependencies, Playwright Firefox, Ollama, and `qwen3:8b`.
 - `live_scan.py` — opens Firefox and runs the selected live test against DVWA or Juice Shop.
-- `run_dataset.py` — runs the live scan, sends its evidence to the RAG detector, and saves a CSV report.
+- `run_dataset.py` — runs either a one-case live demo or the workbook-backed DVWA test set, sends observed evidence to the RAG detector, and saves CSV results.
 - `rag_detector.py` — retrieves relevant security passages from ChromaDB and requests an XSS assessment from Ollama.
 - `ingest_knowledge.py` — indexes Markdown knowledge files and provides a retrieval query mode.
 - `knowledge/` — Markdown security references. The ingester reads `knowledge/*.md` directly; it does not search nested folders.
-- `dataset/TestCases.xlsx` — collected test cases. The current live runner does **not** iterate over this workbook; it runs its hard-coded live checks only.
+- `dataset/TestCases.xlsx` — workbook used by dataset mode. The runner loads DVWA cases XSS_003–XSS_020 (18 cases: six each for reflected, stored, and DOM XSS; paired Low and Impossible security levels).
 - `results/` — created for the live scan CSV output.
 
 Keep the code, setup script, and `knowledge/` folder together in the project directory.
@@ -34,6 +34,12 @@ From the repository directory, run:
 chmod +x setup_xsstreme_ubuntu.sh
 ./setup_xsstreme_ubuntu.sh
 ```
+
+If you encounter the bash\r error, run:
+```bash
+sed -i 's/\r$//' setup_xsstreme_ubuntu.sh
+```
+Then re-run the previous terminal commands.
 
 The script installs `curl`, CA certificates, and `zstd`; refreshes Ubuntu package indexes; updates `libegl-mesa0` and `libgbm1` together; installs Python 3.12 using `uv`; and creates `.venv312/`. It installs the Python dependencies, pins Playwright to 1.62.0 for Ubuntu 20.04 compatibility, installs Playwright's matched Firefox build and required system libraries, and checks that Firefox can launch headlessly.
 
@@ -87,7 +93,23 @@ Alternatively, change the default model in `rag_detector.py` to `qwen3:8b`. If O
 
 Start the selected local lab application first. Then, from the repository directory, set the model variable and run one of these commands.
 
-### DVWA
+### DVWA workbook (18 cases)
+
+```bash
+export XSS_LLM_MODEL="qwen3:8b"
+.venv312/bin/python run_dataset.py --mode dataset --target dvwa --url http://localhost/DVWA/
+```
+
+The scanner opens Firefox. Log in to DVWA when prompted. It then changes the security level per workbook row and runs the row’s reflected, stored, or DOM input. Stored-XSS testing clears the entire DVWA guestbook between cases and once at the end; the script asks you to type `CLEAR` first. Use a disposable DVWA database.
+
+To run a type or selected IDs only:
+
+```bash
+.venv312/bin/python run_dataset.py --mode dataset --target dvwa --url http://localhost/DVWA/ --xss-type Stored
+.venv312/bin/python run_dataset.py --mode dataset --target dvwa --url http://localhost/DVWA/ --test-id XSS_003 XSS_009 XSS_015
+```
+
+### One-case DVWA demo
 
 ```bash
 export XSS_LLM_MODEL="qwen3:8b"
@@ -105,15 +127,11 @@ export XSS_LLM_MODEL="qwen3:8b"
 
 The scanner runs a predefined DOM-based XSS check using the Juice Shop search route.
 
-The current scanner is a small proof of concept with one hard-coded live check per target. It does not automatically explore the site, iterate through `dataset/TestCases.xlsx`, or compare classical detection, a standard LLM, and RAG on a shared dataset.
+Dataset mode runs the spreadsheet cases against DVWA in workbook order. Use `--xss-type` or `--test-id` to run a subset and get more focused payload variety. It does not automatically explore the site or yet compare a classical detector, standard LLM, and RAG side by side.
 
 ## Review results
 
-The runner writes its output to:
-
-```text
-results/live_scan_results.csv
-```
+Dataset mode writes `results/dataset_scan_results.csv`; one-case live mode writes `results/live_scan_results.csv`.
 
 The CSV includes the test ID, target, XSS category, payload, browser evidence, RAG prediction, explanation, retrieved sources, timing, and proposed remediation. Read `browser_execution_confirmed` separately from `payload_reflected`: seeing a payload marker in the rendered page does not prove that JavaScript executed.
 
@@ -129,9 +147,13 @@ For valid accuracy and false-positive measurements:
 - Separate successful payload execution from reflection and from a detector's vulnerability prediction.
 - Treat generated remediation as a proposal. Review it and retest the application before reporting it as successful.
 
-The current `rag_detector.py` case-context builder still includes `ground_truth` and `expected_behavior` when those fields are present. Remove those fields from model input before using dataset predictions to calculate evaluation metrics. The current live scanner's generated cases do not include these spreadsheet fields.
+Dataset ground truth and expected behavior are retained in the output CSV for later scoring, but the runner sends the detector only an explicit allowlist of observed evidence fields. Do not add labels or baseline results to that detector input.
 
 ## Troubleshooting
+
+### Dataset output says “Needs review” or the endpoint redirects to login
+
+Confirm that you logged in through the Firefox window opened by the scanner and that the base URL points to the DVWA root. The scanner verifies each selected security level in DVWA before submitting the case.
 
 ### Playwright Firefox is missing or fails to launch
 
