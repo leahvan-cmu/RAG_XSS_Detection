@@ -25,6 +25,7 @@ Keep the code, setup script, and `knowledge/` folder together in the project dir
 - Internet access and sudo privileges during setup.
 - A local DVWA or OWASP Juice Shop test instance running and reachable from the VM.
 - Enough disk space for the Python packages, embedding model, Firefox browser, and the multi-gigabyte Qwen model.
+- At least 8Gb of RAM
 
 ## Setup
 
@@ -36,9 +37,11 @@ chmod +x setup_xsstreme_ubuntu.sh
 ```
 
 If you encounter the bash\r error, run:
+
 ```bash
 sed -i 's/\r$//' setup_xsstreme_ubuntu.sh
 ```
+
 Then re-run the previous terminal commands.
 
 The script installs `curl`, CA certificates, and `zstd`; refreshes Ubuntu package indexes; updates `libegl-mesa0` and `libgbm1` together; installs Python 3.12 using `uv`; and creates `.venv312/`. It installs the Python dependencies, pins Playwright to 1.62.0 for Ubuntu 20.04 compatibility, installs Playwright's matched Firefox build and required system libraries, and checks that Firefox can launch headlessly.
@@ -104,10 +107,28 @@ The scanner opens Firefox. Log in to DVWA when prompted. It then changes the sec
 
 To run a type or selected IDs only:
 
-```bash
-.venv312/bin/python run_dataset.py --mode dataset --target dvwa --url http://localhost/DVWA/ --xss-type Stored
-.venv312/bin/python run_dataset.py --mode dataset --target dvwa --url http://localhost/DVWA/ --test-id XSS_003 XSS_009 XSS_015
+```Shell
+.venv312/bin/python run_dataset.py --mode dataset --target dvwa --url http://localhost/DVWA/ --test-id XSS_009 XSS_010
 ```
+
+Stored XSS 
+
+```Shell
+.venv312/bin/python run_dataset.py --mode dataset --target dvwa --url http://localhost/DVWA/ --xss-type Stored
+```
+
+DOM XSS
+
+```Shell
+.venv312/bin/python run_dataset.py --mode dataset --target dvwa --url http://localhost/DVWA/ --xss-type DOM
+```
+
+Reflected XSS
+
+```Shell
+.venv312/bin/python run_dataset.py --mode dataset --target dvwa --url http://localhost/DVWA/ --xss-type Reflected
+```
+
 
 ### One-case DVWA demo
 
@@ -195,18 +216,4 @@ Confirm that you are using the repository environment and inspect installed pack
 ```bash
 .venv312/bin/python -m pip check
 .venv312/bin/python -m pip list
-```
-
-## Generated files to ignore
-
-Add these entries to `.gitignore`:
-
-```gitignore
-.venv312/
-chroma_db/
-ollama.log
-requirements-xsstreme-installed.txt
-ollama-models-installed.txt
-results/
-__pycache__/
 ```
