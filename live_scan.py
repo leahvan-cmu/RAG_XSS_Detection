@@ -1,4 +1,3 @@
-
 import asyncio
 import ipaddress
 from urllib.parse import urlparse, urljoin, quote
@@ -49,7 +48,7 @@ async def scan_target_async(target, base_url):
     results = []
 
     async with async_playwright() as playwright:
-        browser = await playwright.chromium.launch(
+        browser = await playwright.firefox.launch(
             headless=False
         )
 
@@ -76,7 +75,7 @@ async def scan_target_async(target, base_url):
                 wait_until="domcontentloaded"
             )
 
-            print("\nDVWA is open in Chromium.")
+            print("\nDVWA is open in Firefox.")
             print("Log in to DVWA in the browser.")
             print("Set DVWA Security to Low for this test.")
             input("Press Enter after you are ready...")
@@ -188,3 +187,8 @@ async def scan_target_async(target, base_url):
         await browser.close()
 
     return results
+
+
+def scan_target(target, base_url):
+    """Synchronous entry point used by run_dataset.py."""
+    return asyncio.run(scan_target_async(target, base_url))
