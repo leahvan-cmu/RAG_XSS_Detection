@@ -1,3 +1,4 @@
+
 import asyncio
 import ipaddress
 from urllib.parse import urlparse, urljoin, quote
@@ -93,7 +94,7 @@ async def scan_target_async(target, base_url):
                 endpoint
                 + "?name="
                 + quote(payload, safe="")
-                )
+            )
 
             test_id = "LIVE_DVWA_REFLECTED_001"
             xss_type = "Reflected"
