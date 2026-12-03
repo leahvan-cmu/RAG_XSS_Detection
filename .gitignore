@@ -1,0 +1,7 @@
+.venv312/
+chroma_db/
+ollama.log
+requirements-xsstreme-installed.txt
+ollama-models-installed.txt
+results/
+__pycache__/go
