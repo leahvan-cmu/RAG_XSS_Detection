@@ -32,7 +32,7 @@ COLLECTION_NAME = "xsstreme_knowledge"
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
 # Ollama chat model. Change this to a model you have pulled locally.
-LLM_MODEL = os.getenv("XSS_LLM_MODEL", "llama3.2")
+LLM_MODEL = os.getenv("XSS_LLM_MODEL", "qwen3:8b")
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 
 TOP_K = 4
