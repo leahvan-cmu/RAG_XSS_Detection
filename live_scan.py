@@ -1,4 +1,3 @@
-
 import asyncio
 import ipaddress
 from urllib.parse import urlparse, urljoin, quote
@@ -94,7 +93,7 @@ async def scan_target_async(target, base_url):
                 endpoint
                 + "?name="
                 + quote(payload, safe="")
-            )
+                )
 
             test_id = "LIVE_DVWA_REFLECTED_001"
             xss_type = "Reflected"
@@ -131,6 +130,7 @@ async def scan_target_async(target, base_url):
         await page.wait_for_timeout(2000)
 
         body_text = await page.locator("body").inner_text()
+        rendered_html = await page.content()
 
         execution_confirmed = any(
             marker in message
@@ -141,9 +141,13 @@ async def scan_target_async(target, base_url):
             )
         )
 
+        # The marker may be present in an injected script/attribute rather
+        # than visible body text. Check the rendered DOM as well as text.
         payload_reflected = (
             "LIVE_XSS_DVWA" in body_text
             or "LIVE_XSS_JUICE" in body_text
+            or "LIVE_XSS_DVWA" in rendered_html
+            or "LIVE_XSS_JUICE" in rendered_html
         )
 
         if execution_confirmed:
@@ -183,11 +187,3 @@ async def scan_target_async(target, base_url):
         await browser.close()
 
     return results
-
-
-def scan_target(target, base_url):
-    """Synchronous wrapper for run_dataset.py."""
-
-    return asyncio.run(
-        scan_target_async(target, base_url)
-    )
