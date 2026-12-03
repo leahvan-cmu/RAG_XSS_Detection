@@ -8,6 +8,8 @@ STEP="starting"
 VENV="$ROOT_DIR/.venv312"
 PY="$VENV/bin/python"
 OLLAMA_MODEL="qwen3:8b"
+# Playwright 1.63 dropped Ubuntu 20.04 support. Pin 1.62.0 and its bundled Firefox.
+PLAYWRIGHT_VERSION="1.62.0"
 
 fail() {
   status=$?
@@ -26,14 +28,16 @@ if [[ ! -f /etc/os-release ]] || ! grep -qi '^ID=ubuntu' /etc/os-release; then
 fi
 
 info "XSStreme Ubuntu setup"
-echo "Installs Python 3.12, ChromaDB, sentence-transformers, Playwright/Chromium, pandas, Ollama, and ${OLLAMA_MODEL}."
+echo "Installs Python 3.12, ChromaDB, sentence-transformers, Playwright ${PLAYWRIGHT_VERSION}/Firefox, pandas, Ollama, and ${OLLAMA_MODEL}."
 echo "Internet access and sudo privileges are required. The model download is several GB."
 
+STEP="refreshing Ubuntu package indexes"
+# Refresh on every run; stale or mixed package indexes can select incompatible Mesa libraries.
+sudo apt-get update
+
 STEP="installing system prerequisites"
-if ! command -v curl >/dev/null 2>&1 || ! dpkg-query -W -f='${Status}' ca-certificates 2>/dev/null | grep -q 'install ok installed'; then
-  sudo apt-get update
-  sudo apt-get install -y curl ca-certificates
-fi
+# zstd is required by the current Ollama installer to extract its Linux package.
+sudo apt-get install -y curl ca-certificates zstd
 
 STEP="installing uv and Python 3.12"
 export UV_INSTALL_DIR="$HOME/.local/bin"
@@ -57,16 +61,31 @@ fi
 
 STEP="installing Python project dependencies"
 uv pip install --python "$PY" \
-  'chromadb>=1,<2' sentence-transformers pyyaml playwright pandas openpyxl ollama requests pip
+  'chromadb>=1,<2' sentence-transformers pyyaml "playwright==${PLAYWRIGHT_VERSION}" pandas openpyxl ollama requests pip
 uv pip check --python "$PY"
 
-STEP="installing Chromium and its Ubuntu system libraries"
-# Playwright's --with-deps uses apt and sudo to install the OS libraries it needs.
-"$PY" -m playwright install --with-deps chromium
+STEP="repairing Ubuntu package dependencies before Firefox setup"
+# Recover interrupted package installs before Playwright asks apt for browser libraries.
+sudo apt-get --fix-broken install -y
+
+STEP="upgrading the matching Mesa libraries"
+# Focal offers the same candidate version for both; upgrade them together to avoid the reported mismatch.
+sudo apt-get --no-remove install -y libegl-mesa0 libgbm1
+
+STEP="installing Playwright Firefox and its Ubuntu system libraries"
+# Playwright 1.62.0 installs its matched Firefox build and required OS libraries.
+if ! "$PY" -m playwright install --with-deps firefox; then
+  echo >&2
+  echo "APT package versions for the conflicting Mesa libraries:" >&2
+  apt-cache policy libegl-mesa0 libgbm1 >&2 || true
+  echo "If these versions come from different Ubuntu repositories or releases, repair the APT sources/package state, then rerun this script." >&2
+  false
+fi
 
 STEP="checking Python packages, Chroma, and Playwright"
 "$PY" - <<'PY'
 import tempfile
+from importlib.metadata import version
 import chromadb, yaml, ollama, requests, pandas, openpyxl
 from sentence_transformers import SentenceTransformer
 from playwright.sync_api import sync_playwright
@@ -75,12 +94,13 @@ with tempfile.TemporaryDirectory(prefix="xsstreme_chroma_check_") as directory:
     client = chromadb.PersistentClient(path=directory)
     client.create_collection("dependency_check", embedding_function=None)
 with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(headless=True)
+    browser = playwright.firefox.launch(headless=True)
     page = browser.new_page()
     page.set_content("<title>XSStreme setup</title>")
     assert page.title() == "XSStreme setup"
+    print(f"Playwright {version('playwright')} with Firefox {browser.version}")
     browser.close()
-print("Chroma PersistentClient and Playwright Chromium check passed.")
+print("Chroma PersistentClient and Playwright Firefox check passed.")
 PY
 
 STEP="downloading local embedding model"
